@@ -814,6 +814,19 @@ public class MainMenu extends AppCompatActivity {
     }
 
     /**
+     * Zoriv (2026-12-03): show the dedicated "Número total" screen
+     * ({@link ZorivTotalTrips}), where a tapped SUMA card is read and its
+     * total number of trip records is counted and shown.
+     * @param view The View object that triggered the method
+     * (in this case the "Número total" button).
+     * @see ZorivTotalTrips
+     */
+    public void onShowZorivTotalTrips(View view) {
+        Intent intent = new Intent(this, ZorivTotalTrips.class);
+        startActivity(intent);
+    }
+
+    /**
      * Open a file chooser ({@link FileChooser}). The
      * Activity result will be processed in
      * {@link #onActivityResult(int, int, Intent)}.

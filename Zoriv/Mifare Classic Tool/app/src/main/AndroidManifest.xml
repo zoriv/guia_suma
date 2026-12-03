@@ -164,6 +164,13 @@
             android:icon="@drawable/zoriv_ic_read"
             android:label="@string/title_activity_zoriv_auto_read" >
         </activity>
+        <!-- Zoriv (2026-12-03): dedicated trip-counter screen. -->
+        <activity
+            android:name=".Activities.ZorivTotalTrips"
+            android:configChanges="orientation|screenSize"
+            android:icon="@drawable/zoriv_ic_read"
+            android:label="@string/title_activity_zoriv_total_trips" >
+        </activity>
         <activity
             android:name=".Activities.ValueBlockTool"
             android:configChanges="orientation|screenSize"

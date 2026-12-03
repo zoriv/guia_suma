@@ -283,6 +283,18 @@
     <string name="zoriv_auto_read_failed">Could not read the tag. Add more keys
         in Edit/Add Key File, then try again.</string>
     <string name="zoriv_auto_count">Tags saved this session: %1$d</string>
+    <!-- Zoriv (2026-12-03): "Número total" (trip counter) section. -->
+    <string name="action_zoriv_total_trips">Número total</string>
+    <string name="title_activity_zoriv_total_trips">Número total</string>
+    <string name="zoriv_total_label">viajes</string>
+    <string name="zoriv_total_hint">Acerca una tarjeta SUMA a la parte trasera
+        del teléfono. Se lee con las claves de SUMA y se muestra el número total
+        de viajes registrados en la tarjeta.</string>
+    <string name="zoriv_total_waiting">Esperando una tarjeta…</string>
+    <string name="zoriv_total_reading">Leyendo tarjeta…</string>
+    <string name="zoriv_total_done">Lectura completada</string>
+    <string name="zoriv_total_failed">No se pudo leer la tarjeta. Añade más
+        claves en Editar/Añadir fichero de claves e inténtalo de nuevo.</string>
     <string name="action_use_custom_sector_count">Use custom sector count</string>
     <string name="action_save">Save</string>
     <string name="action_share">Share</string>
