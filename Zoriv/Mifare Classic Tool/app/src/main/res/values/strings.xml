@@ -295,6 +295,14 @@
     <string name="zoriv_total_done">Lectura completada</string>
     <string name="zoriv_total_failed">No se pudo leer la tarjeta. Añade más
         claves en Editar/Añadir fichero de claves e inténtalo de nuevo.</string>
+    <!-- Zoriv (2026-12-03): sector picker in Read Tag. -->
+    <string name="read_sector_dialog_title">Sectores de la tarjeta</string>
+    <string name="read_sector_item">Sector %1$d — %2$s</string>
+    <string name="read_sector_view_all">Ver todo</string>
+    <string name="read_sector_type_data">datos</string>
+    <string name="read_sector_type_empty">vacío</string>
+    <string name="read_sector_type_nokey">sin clave</string>
+    <string name="read_sector_type_partial">parcial</string>
     <string name="action_use_custom_sector_count">Use custom sector count</string>
     <string name="action_save">Save</string>
     <string name="action_share">Share</string>
