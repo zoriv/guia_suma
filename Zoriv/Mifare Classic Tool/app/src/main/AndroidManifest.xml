@@ -168,6 +168,7 @@
         <activity
             android:name=".Activities.ZorivTotalTrips"
             android:configChanges="orientation|screenSize"
+            android:launchMode="singleTop"
             android:icon="@drawable/zoriv_ic_read"
             android:label="@string/title_activity_zoriv_total_trips" >
         </activity>
