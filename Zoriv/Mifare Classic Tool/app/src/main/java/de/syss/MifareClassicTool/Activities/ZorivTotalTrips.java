@@ -17,6 +17,7 @@
 
 package de.syss.MifareClassicTool.Activities;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,8 +25,11 @@ import android.os.Looper;
 import android.util.Log;
 import android.util.SparseArray;
 import android.widget.TextView;
+import android.widget.Toast;
 
-import java.io.File;
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -34,54 +38,47 @@ import de.syss.MifareClassicTool.MCReader;
 import de.syss.MifareClassicTool.R;
 
 /**
- * Zoriv (2026-12-03): the single Zoriv screen for SUMA / Metrovalencia cards.
- * While it is open, any MIFARE Classic card held to the device is read
- * automatically and the screen updates with:
+ * Zoriv (2026-12-04): the single Zoriv screen for SUMA / Metrovalencia cards.
+ * It uses the <b>same proven reader as "Read tag"</b>: it opens the
+ * {@link KeyMapCreator} (which reliably detects the card and maps the keys on
+ * this device), then reads the card and shows:
  * <ul>
  *   <li>the total number of trip records on the card,</li>
  *   <li>a best-effort zone (A / AB / B / C / D / ABCD), and</li>
- *   <li>the raw SUMA data blocks, so the zone and title can be checked.</li>
+ *   <li>the raw SUMA data blocks, so the zone and remaining trips can be
+ *       checked and mapped from real cards.</li>
  * </ul>
  * <p>
- * The read is fast and automatic because it uses <b>only</b> the bundled
- * {@code suma.keys} file (about 20 keys), not every key file in the keys
- * directory. Loading the big {@code extended-std.keys} file (thousands of keys)
- * is what made earlier versions appear to hang on "reading"; using just the
- * SUMA keys authenticates a SUMA card in a fraction of a second.
+ * The automatic "tap to read" approach did not receive the tag on some
+ * devices (the screen stayed on "waiting"), so this screen reuses the key-map
+ * flow that "Read tag" uses, which does read reliably.
  * <p>
  * How the trip count works: SUMA stores each trip/validation as a 16-byte
  * record in the transit data sectors. Those records share a fixed signature —
  * bytes 1–2 are {@code 98 9e} and byte 13 is {@code 08} — which empty blocks,
- * filler ({@code FF}) blocks and sector trailers never match. The screen counts
- * every readable block that matches it.
- * <p>
- * Zone detection is experimental: it is keyed on the set of non-default SUMA
- * keys that authenticate the card. Only the "all zones" fingerprint is known so
- * far; any other card is reported as "sin identificar" and its raw SUMA blocks
- * are shown, so more zones can be mapped from real cards instead of guessed.
+ * filler ({@code FF}) blocks and sector trailers never match.
  * @author Zoriv
  */
-public class ZorivTotalTrips extends BasicActivity {
+public class ZorivTotalTrips extends AppCompatActivity {
 
     private static final String LOG_TAG = ZorivTotalTrips.class.getSimpleName();
 
-    /** Name of the bundled SUMA key file inside the keys directory. */
-    private static final String SUMA_KEY_FILE = "suma.keys";
+    private final static int KEY_MAP_CREATOR = 1;
 
     /**
-     * MIFARE keys that are not card-specific (factory / common defaults). They
-     * are ignored when building the SUMA key fingerprint for a card.
+     * MIFARE keys that are not card-specific (factory / common defaults),
+     * ignored when building the SUMA key fingerprint for a card.
      */
-    private static final Set<String> DEFAULT_KEYS = new HashSet<>(java.util.Arrays.asList(
+    private static final Set<String> DEFAULT_KEYS = new HashSet<>(Arrays.asList(
             "FFFFFFFFFFFF", "000000000000", "A0A1A2A3A4A5", "A1A2A3A4A5A6",
             "B0B1B2B3B4B5", "C0C1C2C3C4C5", "D3F7D3F7D3F7", "AABBCCDDEEFF"));
 
     /**
-     * Non-default SUMA key fingerprint of a card valid for every zone
-     * (A·B·C·D). Taken from the sample dump confirmed to be an "all zones"
-     * card. This is the only zone fingerprint known so far.
+     * Non-default SUMA key fingerprint of the sample card. This is the only
+     * zone fingerprint known so far; any other card is reported as not
+     * identified until mapped from a real sample.
      */
-    private static final Set<String> ALL_ZONES_KEYS = new HashSet<>(java.util.Arrays.asList(
+    private static final Set<String> KNOWN_ZONE_KEYS = new HashSet<>(Arrays.asList(
             "A8844B0BCA06", "CB5ED0E57B08", "749934CC8ED3", "AE381EA0811B",
             "40454EE64229", "66A4932816D3", "B54D99618ADC", "08D6A7765640",
             "3E0557273982", "86CCAAE576A2", "68C867397AD5", "4427385D72AB",
@@ -93,8 +90,11 @@ public class ZorivTotalTrips extends BasicActivity {
     private TextView mTotal;
     private TextView mZone;
     private TextView mRaw;
-    private boolean mBusy = false;
 
+    /**
+     * Show the waiting UI and start the {@link KeyMapCreator}, exactly as
+     * {@link ReadTag} does.
+     */
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -107,75 +107,54 @@ public class ZorivTotalTrips extends BasicActivity {
         mTotal.setText("—");
         mZone.setText("");
         mRaw.setText("");
+
+        Intent intent = new Intent(this, KeyMapCreator.class);
+        intent.putExtra(KeyMapCreator.EXTRA_KEYS_DIR,
+                Common.getFile(Common.KEYS_DIR).getAbsolutePath());
+        intent.putExtra(KeyMapCreator.EXTRA_BUTTON_TEXT,
+                getString(R.string.action_create_key_map_and_read));
+        startActivityForResult(intent, KEY_MAP_CREATOR);
     }
 
     /**
-     * A tag was delivered to this screen. If it is a MIFARE Classic tag, read
-     * it automatically; otherwise fall back to the base behaviour (tag info).
+     * When the key map was created successfully, read the card.
      */
     @Override
-    public void onNewIntent(Intent intent) {
-        int typeCheck = Common.treatAsNewTag(intent, this);
-        if (typeCheck == -1 || typeCheck == -2) {
-            // Device or tag does not support MIFARE Classic.
-            startActivity(new Intent(this, TagInfoTool.class));
-            return;
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == KEY_MAP_CREATOR) {
+            if (resultCode != Activity.RESULT_OK) {
+                finish();
+                return;
+            }
+            readCard();
         }
-        if (mBusy) {
-            // Still reading the previous tag.
-            return;
-        }
-        readCard();
     }
 
     /**
-     * Read the card using only the bundled SUMA keys and update the screen.
-     * Runs off the UI thread; UI updates are posted back to the main thread.
+     * Read the card with the key map that {@link KeyMapCreator} just built and
+     * work out the trip count, the zone fingerprint and the raw SUMA data.
      */
     private void readCard() {
         final MCReader reader = Common.checkForTagAndCreateReader(this);
         if (reader == null) {
             return;
         }
-        mBusy = true;
         mStatus.setText(R.string.zoriv_total_reading);
         new Thread(() -> {
             try {
-                File[] keyFiles = sumaKeyFiles();
-                if (keyFiles == null) {
-                    fail(reader);
-                    return;
-                }
-                if (reader.setKeyFile(keyFiles, this) < 1) {
-                    fail(reader);
-                    return;
-                }
-                int lastSector = reader.getSectorCount() - 1;
-                reader.setMappingRange(0, lastSector);
-                int status = -1;
-                while (status < lastSector) {
-                    status = reader.buildNextKeyMapPart();
-                    if (status == -1) {
-                        break;
-                    }
-                }
-                SparseArray<byte[][]> keyMap = reader.getKeyMap();
-                if (keyMap == null || keyMap.size() == 0) {
-                    fail(reader);
-                    return;
-                }
+                SparseArray<byte[][]> keyMap = Common.getKeyMap();
                 SparseArray<String[]> rawDump =
                         reader.readAsMuchAsPossible(keyMap);
                 reader.close();
                 if (rawDump == null || rawDump.size() == 0) {
-                    fail(null);
+                    fail();
                     return;
                 }
                 final int trips = countTripRecords(rawDump);
                 final String zone = detectZone(sumaKeyFingerprint(keyMap));
                 final String raw = buildRawReport(rawDump);
                 mHandler.post(() -> {
-                    mBusy = false;
                     mTotal.setText(String.valueOf(trips));
                     mZone.setText(getString(R.string.zoriv_total_zone, zone));
                     mRaw.setText(raw);
@@ -183,34 +162,13 @@ public class ZorivTotalTrips extends BasicActivity {
                 });
             } catch (Exception e) {
                 Log.e(LOG_TAG, "Reading card failed", e);
-                fail(reader);
+                fail();
             }
         }).start();
     }
 
     /**
-     * The key files to read with: only {@code suma.keys} when it is present
-     * (fast), otherwise every key file in the keys directory as a fallback.
-     * @return The key files, or null if there are none.
-     */
-    private File[] sumaKeyFiles() {
-        File keysDir = Common.getFile(Common.KEYS_DIR);
-        File suma = new File(keysDir, SUMA_KEY_FILE);
-        if (suma.exists()) {
-            return new File[]{suma};
-        }
-        File[] all = keysDir.listFiles();
-        if (all == null || all.length == 0) {
-            return null;
-        }
-        java.util.Arrays.sort(all);
-        return all;
-    }
-
-    /**
      * Count the SUMA trip records across every sector that could be read.
-     * A block counts as a trip record when it carries the SUMA transit
-     * signature (bytes 1–2 are {@code 98 9e} and byte 13 is {@code 08}).
      * @param rawDump Sectors read from the card, keyed by sector index.
      * @return The number of trip records found.
      */
@@ -285,13 +243,12 @@ public class ZorivTotalTrips extends BasicActivity {
     }
 
     /**
-     * Best-effort zone detection. Only the "all zones" fingerprint is known so
-     * far, so any other card is reported as not identified.
+     * Best-effort zone detection. Only one zone fingerprint is known so far.
      * @param fingerprint The card's SUMA key fingerprint.
      * @return A human-readable zone label.
      */
     private String detectZone(Set<String> fingerprint) {
-        if (fingerprint.equals(ALL_ZONES_KEYS)) {
+        if (fingerprint.equals(KNOWN_ZONE_KEYS)) {
             return getString(R.string.zoriv_zone_all);
         }
         return getString(R.string.zoriv_zone_unknown, fingerprint.size());
@@ -299,7 +256,7 @@ public class ZorivTotalTrips extends BasicActivity {
 
     /**
      * Build a readable hex report of every sector that holds non-empty data,
-     * so the zone and title can be checked against a real card.
+     * so the zone and remaining trips can be checked against a real card.
      * @param rawDump Sectors read from the card, keyed by sector index.
      * @return A multi-line report string.
      */
@@ -360,19 +317,16 @@ public class ZorivTotalTrips extends BasicActivity {
     }
 
     /**
-     * Report a failed read on the UI thread and get ready for the next tag.
-     * @param reader Reader to close, or null if already closed.
+     * Report a failed read on the UI thread.
      */
-    private void fail(MCReader reader) {
-        if (reader != null) {
-            reader.close();
-        }
+    private void fail() {
         mHandler.post(() -> {
-            mBusy = false;
             mTotal.setText("—");
             mZone.setText("");
             mRaw.setText("");
             mStatus.setText(R.string.zoriv_total_failed);
+            Toast.makeText(this, R.string.zoriv_total_failed,
+                    Toast.LENGTH_LONG).show();
         });
     }
 }
