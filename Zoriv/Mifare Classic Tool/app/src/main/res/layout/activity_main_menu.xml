@@ -149,31 +149,7 @@
                     android:onClick="onShowTools"
                     android:text="@string/action_tools" />
 
-                <!-- Zoriv (2026-12-01): new "Auto read" section. -->
-                <Button
-                    android:id="@+id/buttonZorivAutoRead"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_weight="0.5"
-                    android:layout_margin="6dp"
-                    android:background="@drawable/zoriv_card"
-                    android:paddingTop="22dp"
-                    android:paddingBottom="18dp"
-                    android:drawablePadding="12dp"
-                    android:textColor="#FFFFFF"
-                    android:textSize="15sp"
-                    android:drawableTop="@drawable/zoriv_ic_auto"
-                    android:onClick="onShowZorivAutoRead"
-                    android:text="@string/action_zoriv_auto_read" />
-
-            </LinearLayout>
-
-            <!-- Zoriv (2026-12-03): new "Número total" section (own row). -->
-            <LinearLayout
-                android:id="@+id/linearLayoutMainMenuRow4"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" >
-
+                <!-- Zoriv (2026-12-04): single "Número total" section. -->
                 <Button
                     android:id="@+id/buttonZorivTotalTrips"
                     android:layout_width="match_parent"
@@ -189,13 +165,6 @@
                     android:drawableTop="@drawable/zoriv_ic_read"
                     android:onClick="onShowZorivTotalTrips"
                     android:text="@string/action_zoriv_total_trips" />
-
-                <!-- Empty slot to keep the tile at half width like the rows above. -->
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_weight="0.5"
-                    android:layout_margin="6dp" />
 
             </LinearLayout>
 
