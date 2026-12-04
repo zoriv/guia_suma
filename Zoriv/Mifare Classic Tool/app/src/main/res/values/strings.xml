@@ -286,7 +286,7 @@
     <!-- Zoriv (2026-12-03): "Número total" (trip counter) section. -->
     <string name="action_zoriv_total_trips">Número total</string>
     <string name="title_activity_zoriv_total_trips">Número total</string>
-    <string name="zoriv_total_label">viajes</string>
+    <string name="zoriv_total_label">viajes restantes</string>
     <string name="zoriv_total_hint">Acerca una tarjeta SUMA a la parte trasera
         del teléfono. Se lee con las claves de SUMA y se muestra el número total
         de viajes registrados en la tarjeta.</string>
@@ -298,6 +298,8 @@
     <string name="zoriv_total_zone">Zona: %1$s</string>
     <string name="zoriv_zone_all">Todas las zonas (A·B·C·D)</string>
     <string name="zoriv_zone_unknown">sin identificar (%1$d claves SUMA)</string>
+    <string name="zoriv_zone_pending">sin determinar</string>
+    <string name="zoriv_total_done_count">Lectura completada · registrados: %1$d</string>
     <string name="zoriv_total_raw_title">Datos SUMA (en bruto, para comprobar)</string>
     <!-- Zoriv (2026-12-03): sector picker in Read Tag. -->
     <string name="read_sector_dialog_title">Sectores de la tarjeta</string>

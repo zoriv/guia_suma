@@ -29,10 +29,6 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
 import de.syss.MifareClassicTool.Common;
 import de.syss.MifareClassicTool.MCReader;
 import de.syss.MifareClassicTool.R;
@@ -64,26 +60,6 @@ public class ZorivTotalTrips extends AppCompatActivity {
     private static final String LOG_TAG = ZorivTotalTrips.class.getSimpleName();
 
     private final static int KEY_MAP_CREATOR = 1;
-
-    /**
-     * MIFARE keys that are not card-specific (factory / common defaults),
-     * ignored when building the SUMA key fingerprint for a card.
-     */
-    private static final Set<String> DEFAULT_KEYS = new HashSet<>(Arrays.asList(
-            "FFFFFFFFFFFF", "000000000000", "A0A1A2A3A4A5", "A1A2A3A4A5A6",
-            "B0B1B2B3B4B5", "C0C1C2C3C4C5", "D3F7D3F7D3F7", "AABBCCDDEEFF"));
-
-    /**
-     * Non-default SUMA key fingerprint of the sample card. This is the only
-     * zone fingerprint known so far; any other card is reported as not
-     * identified until mapped from a real sample.
-     */
-    private static final Set<String> KNOWN_ZONE_KEYS = new HashSet<>(Arrays.asList(
-            "A8844B0BCA06", "CB5ED0E57B08", "749934CC8ED3", "AE381EA0811B",
-            "40454EE64229", "66A4932816D3", "B54D99618ADC", "08D6A7765640",
-            "3E0557273982", "86CCAAE576A2", "68C867397AD5", "4427385D72AB",
-            "9B2C3E00B561", "120A7837BB5D", "B19A0664ECA6", "B456E1951216",
-            "E87E3554727E", "8D96A0BA7234"));
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private TextView mStatus;
@@ -151,14 +127,17 @@ public class ZorivTotalTrips extends AppCompatActivity {
                     fail();
                     return;
                 }
-                final int trips = countTripRecords(rawDump);
-                final String zone = detectZone(sumaKeyFingerprint(keyMap));
+                final int remaining = remainingTrips(rawDump);
+                final int registered = countTripRecords(rawDump);
                 final String raw = buildRawReport(rawDump);
                 mHandler.post(() -> {
-                    mTotal.setText(String.valueOf(trips));
-                    mZone.setText(getString(R.string.zoriv_total_zone, zone));
+                    mTotal.setText(remaining >= 0
+                            ? String.valueOf(remaining) : "—");
+                    mZone.setText(getString(R.string.zoriv_total_zone,
+                            getString(R.string.zoriv_zone_pending)));
                     mRaw.setText(raw);
-                    mStatus.setText(R.string.zoriv_total_done);
+                    mStatus.setText(getString(
+                            R.string.zoriv_total_done_count, registered));
                 });
             } catch (Exception e) {
                 Log.e(LOG_TAG, "Reading card failed", e);
@@ -207,51 +186,32 @@ public class ZorivTotalTrips extends AppCompatActivity {
     }
 
     /**
-     * Build the set of non-default keys (A and B) that authenticated the card.
-     * @param keyMap The key map from the reader.
-     * @return The set of non-default keys as upper-case hex strings.
+     * Read the number of remaining trips from the SUMA contract.
+     * <p>
+     * It lives in sector 1, in the contract block (the 2nd block of the sector,
+     * which is mirrored in the 3rd), at byte index 4. Confirmed on two real
+     * cards: a card with 9 trips left reads {@code 09} there, the sample card
+     * reads {@code 01}. For example the block
+     * {@code 01 00 00 00 09 6C 1B 80 …} means 9 trips remaining.
+     * @param rawDump Sectors read from the card, keyed by sector index.
+     * @return The remaining trips, or -1 if sector 1 could not be read.
      */
-    private Set<String> sumaKeyFingerprint(SparseArray<byte[][]> keyMap) {
-        Set<String> fingerprint = new HashSet<>();
-        if (keyMap == null) {
-            return fingerprint;
+    private int remainingTrips(SparseArray<String[]> rawDump) {
+        String[] sector1 = rawDump.get(1);
+        if (sector1 == null || sector1.length < 2) {
+            return -1;
         }
-        for (int i = 0; i < keyMap.size(); i++) {
-            byte[][] keys = keyMap.valueAt(i);
-            if (keys == null) {
-                continue;
-            }
-            addKey(fingerprint, keys.length > 0 ? keys[0] : null);
-            addKey(fingerprint, keys.length > 1 ? keys[1] : null);
+        String contract = sector1[1];
+        if (contract == null || contract.length() != 32
+                || contract.indexOf('-') != -1) {
+            return -1;
         }
-        return fingerprint;
-    }
-
-    /**
-     * Add a key to the fingerprint set unless it is null or a default key.
-     * @param set The fingerprint set.
-     * @param key The key bytes, or null.
-     */
-    private void addKey(Set<String> set, byte[] key) {
-        if (key == null) {
-            return;
+        try {
+            // byte index 4 = hex characters 8–9.
+            return Integer.parseInt(contract.substring(8, 10), 16);
+        } catch (NumberFormatException e) {
+            return -1;
         }
-        String hex = Common.bytes2Hex(key).toUpperCase();
-        if (!DEFAULT_KEYS.contains(hex)) {
-            set.add(hex);
-        }
-    }
-
-    /**
-     * Best-effort zone detection. Only one zone fingerprint is known so far.
-     * @param fingerprint The card's SUMA key fingerprint.
-     * @return A human-readable zone label.
-     */
-    private String detectZone(Set<String> fingerprint) {
-        if (fingerprint.equals(KNOWN_ZONE_KEYS)) {
-            return getString(R.string.zoriv_zone_all);
-        }
-        return getString(R.string.zoriv_zone_unknown, fingerprint.size());
     }
 
     /**
