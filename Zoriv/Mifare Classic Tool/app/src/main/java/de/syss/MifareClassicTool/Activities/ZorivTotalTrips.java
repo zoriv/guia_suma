@@ -61,6 +61,14 @@ public class ZorivTotalTrips extends AppCompatActivity {
 
     private final static int KEY_MAP_CREATOR = 1;
 
+    /**
+     * Title / profile signature of a zone AB card (sector 3, first block). On
+     * the user's real AB card and on the sample dump this block is identical,
+     * so it is used to recognise that profile. Other profiles are reported as
+     * not identified until a real card of that zone is added.
+     */
+    private static final String AB_TITLE = "C1F40060FF2D00000060FCDFBB050008";
+
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private TextView mStatus;
     private TextView mTotal;
@@ -134,7 +142,7 @@ public class ZorivTotalTrips extends AppCompatActivity {
                     mTotal.setText(remaining >= 0
                             ? String.valueOf(remaining) : "—");
                     mZone.setText(getString(R.string.zoriv_total_zone,
-                            getString(R.string.zoriv_zone_pending)));
+                            zoneLabel(rawDump)));
                     mRaw.setText(raw);
                     mStatus.setText(getString(
                             R.string.zoriv_total_done_count, registered));
@@ -144,6 +152,25 @@ public class ZorivTotalTrips extends AppCompatActivity {
                 fail();
             }
         }).start();
+    }
+
+    /**
+     * Best-effort zone label. It compares the card's title block (sector 3,
+     * first block) against known profiles. Only zone AB is known so far (from a
+     * real card), so any other profile is reported as not identified rather
+     * than guessed.
+     * @param rawDump Sectors read from the card, keyed by sector index.
+     * @return A human-readable zone label.
+     */
+    private String zoneLabel(SparseArray<String[]> rawDump) {
+        String[] sector3 = rawDump.get(3);
+        if (sector3 != null && sector3.length > 0 && sector3[0] != null) {
+            String title = sector3[0].toUpperCase();
+            if (title.equals(AB_TITLE)) {
+                return getString(R.string.zoriv_zone_ab);
+            }
+        }
+        return getString(R.string.zoriv_zone_pending);
     }
 
     /**
